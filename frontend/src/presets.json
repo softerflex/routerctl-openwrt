@@ -1,0 +1,223 @@
+{
+  "categories": [
+    ["all", "Все"],
+    ["ai", "ИИ"],
+    ["social", "Соцсети"],
+    ["media", "Медиа"],
+    ["games", "Игры"],
+    ["dev", "Разработка"],
+    ["ru", "РФ"]
+  ],
+  "icons": [
+    ["youtube", "YouTube"], ["telegram", "Telegram"], ["google", "Google"], ["openai", "OpenAI"],
+    ["claude", "Claude"], ["cursor", "Cursor"], ["openrouter", "OpenRouter"], ["github", "GitHub"],
+    ["discord", "Discord"], ["instagram", "Instagram"], ["x", "X"], ["tiktok", "TikTok"],
+    ["twitch", "Twitch"], ["spotify", "Spotify"], ["netflix", "Netflix"], ["cloudflare", "Cloudflare"],
+    ["yandex", "Яндекс"], ["mailru", "Mail.ru"], ["vk", "VK"], ["gosuslugi", "Госуслуги"],
+    ["ozon", "Ozon"], ["wb", "Wildberries"], ["steam", "Steam"],
+    ["minecraft", "Minecraft"], ["epic", "Epic Games"], ["riot", "Riot Games"], ["hoyoverse", "HoYoverse"],
+    ["ai", "ИИ"], ["games", "Игры"], ["video", "Видео"], ["chat", "Чаты"],
+    ["shop", "Магазины"], ["cloud", "Облако"], ["code", "Код"], ["shield", "Защита"], ["globe", "Сеть"]
+  ],
+  "strategies": {
+    "Flowseal2_Fast_NoWS": "Быстрая (мин. CPU)",
+    "Flowseal2_ALT14_Multidisorder": "Макс. скорость (ALT14)",
+    "Flowseal2_ALT11_FakeSeqovl": "Стабильная (ALT11)",
+    "Flowseal2_GooglevideoWS": "Анти-залипание YouTube",
+    "Flowseal2_HostFakeSplit": "Подмена SNI",
+    "Flowseal2_FakeTLS_QuicUpgrade": "FakeTLS + QUIC",
+    "Flowseal2_TCP_Timestamp": "Сдвиг TCP Timestamp",
+    "Flowseal2_Syndata_Combo": "Авто-ротация (Syndata)"
+  },
+  "presets": [
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "icon": "youtube",
+      "cat": "media",
+      "domains": ["youtube.com", "youtu.be", "yt.be", "googlevideo.com", "ytimg.com", "ggpht.com", "youtube-nocookie.com", "youtube.tv", "youtubekids.com", "youtubegaming.com", "withyoutube.com", "youtube.ru", "youtubei.googleapis.com", "youtube.googleapis.com", "yt3.googleusercontent.com"]
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "icon": "telegram",
+      "cat": "social",
+      "domains": ["telegram.org", "telegram.me", "t.me", "tx.me", "tg.dev", "telegram.dog", "telegram.space", "cdn-telegram.org", "telegram-cdn.org", "tdesktop.com", "telesco.pe", "telegra.ph", "graph.org", "legra.ph", "fragment.com", "comments.app", "contest.com", "stel.com", "stel.la", "quiz.directory", "ton.org", "toncenter.com", "usercontent.dev"]
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "icon": "discord",
+      "cat": "social",
+      "domains": ["discord.com", "discord.gg", "discordapp.com", "discordapp.net", "discord.media", "discordcdn.com", "discord.co", "discord.new", "discord.gift", "discord.gifts", "dis.gd", "discordstatus.com", "discordsays.com", "discordactivities.com", "discord-activities.com", "discordpartygames.com"]
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "icon": "instagram",
+      "cat": "social",
+      "domains": ["instagram.com", "cdninstagram.com", "ig.me", "instagr.am", "igcdn.com", "igsonar.com", "igtv.com"]
+    },
+    {
+      "id": "x",
+      "name": "X (Twitter)",
+      "icon": "x",
+      "cat": "social",
+      "domains": ["x.com", "twitter.com", "twimg.com", "t.co", "twttr.com", "twttr.net", "tweetdeck.com", "twitteroauth.com", "twvid.com", "pscp.tv", "periscope.tv", "cms-twdigitalassets.com"]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI / ChatGPT",
+      "icon": "openai",
+      "cat": "ai",
+      "domains": ["openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com", "oaistatsig.com", "chat.com", "sora.com", "openai.org", "ai.com", "chatgpt.livekit.cloud"]
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "icon": "claude",
+      "cat": "ai",
+      "domains": ["anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com", "clau.de", "claude.app", "claude.dev", "claude.site", "claudemcpclient.com", "claudemcpcontent.com"]
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "icon": "cursor",
+      "cat": "ai",
+      "domains": ["cursor.com", "cursor.sh", "cursor-cdn.com", "cursorapi.com", "cursorvm.com", "anysphere.inc", "anysphere.co", "cursordocs.com"]
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity / AI",
+      "icon": "ai",
+      "cat": "ai",
+      "domains": ["antigravity-pa.googleapis.com", "antigravity.googleapis.com", "antigravity.google", "antigravity.google.com", "antigravity-unleash.goog", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "cloudaicompanion.googleapis.com", "aicode.googleapis.com", "gemini.google.com", "gemini.google", "gemini.gstatic.com", "aistudio.google.com", "ai.studio", "ai.google.dev", "generativelanguage.googleapis.com", "alkalimakersuite-pa.clients6.google.com", "makersuite.google.com", "labs.google", "notebooklm.google.com", "notebooklm-pa.googleapis.com", "jules.google.com", "deepmind.com", "deepmind.google"]
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "icon": "google",
+      "cat": "dev",
+      "domains": ["google.com", "google.ru", "googleapis.com", "gstatic.com", "googleusercontent.com", "gmail.com", "googlemail.com", "g.co", "goo.gl", "g.page", "google.dev", "withgoogle.com", "chrome.com", "chromium.org", "android.com", "gvt1.com", "gvt2.com", "recaptcha.net", "googlesource.com"]
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "icon": "openrouter",
+      "cat": "ai",
+      "domains": ["openrouter.ai", "openrouter.dev"]
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "icon": "tiktok",
+      "cat": "social",
+      "domains": ["tiktok.com", "tiktokcdn.com", "tiktokcdn-eu.com", "tiktokcdn-us.com", "tiktokv.com", "tiktokv.eu", "tiktokv.us", "tiktokw.eu", "tiktokw.us", "tiktokeu-cdn.com", "tiktokrow-cdn.com", "ttlivecdn.com", "ttwstatic.com", "tik-tokapi.com", "musical.ly", "muscdn.com", "bytedapm.com"]
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "icon": "twitch",
+      "cat": "media",
+      "domains": ["twitch.tv", "ttvnw.net", "jtvnw.net", "twitchcdn.net", "twitchsvc.net", "ext-twitch.tv", "live-video.net", "twitchcon.com"]
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "icon": "spotify",
+      "cat": "media",
+      "domains": ["spotify.com", "scdn.co", "pscdn.co", "spotifycdn.com", "spotifycdn.net", "spoti.fi", "spotify.link", "tospotify.com", "byspotify.com", "spotifycharts.com", "spotifycodes.com"]
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "icon": "netflix",
+      "cat": "media",
+      "domains": ["netflix.com", "netflix.net", "nflxvideo.net", "nflximg.net", "nflximg.com", "nflxext.com", "nflxso.net", "nflxsearch.net", "fast.com"]
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "icon": "steam",
+      "cat": "games",
+      "domains": ["steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "steamgames.com", "steamusercontent.com", "steam-chat.com", "steam-api.com", "steamserver.net", "steamdeck.com", "steam.tv", "s.team", "valvesoftware.com"]
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "icon": "minecraft",
+      "cat": "games",
+      "domains": ["minecraft.net", "mojang.com", "minecraftservices.com", "minecraft-services.net", "xboxlive.com", "xbox.com", "xboxservices.com", "xboxab.com", "minecraftshop.com", "minecraft.wiki", "callersbane.com", "minecraftprod.rtep.msgamestudios.com"]
+    },
+    {
+      "id": "epicgames",
+      "name": "Epic Games",
+      "icon": "epic",
+      "cat": "games",
+      "domains": ["epicgames.com", "epicgames.dev", "epicgames.net", "epicgamescdn.com", "unrealengine.com", "fortnite.com", "fallguys.com", "rocketleague.com", "easy.ac", "eac-cdn.com", "easyanticheat.net", "fab.com"]
+    },
+    {
+      "id": "riotgames",
+      "name": "Riot Games",
+      "icon": "riot",
+      "cat": "games",
+      "domains": ["riotgames.com", "riotcdn.net", "riotcdn.com", "riot.com", "riotgames.net", "rgpub.io", "pvp.net", "leagueoflegends.com", "lolstatic.com", "lolesports.com", "playvalorant.com", "valorant.com", "teamfighttactics.com", "playruneterra.com", "riotforgegames.com"]
+    },
+    {
+      "id": "hoyoverse",
+      "name": "HoYoverse",
+      "icon": "hoyoverse",
+      "cat": "games",
+      "domains": ["hoyoverse.com", "mihoyo.com", "hoyolab.com", "genshinimpact.com", "honkaistarrail.com", "zenlesszonezero.com", "honkaiimpact3.com", "yuanshen.com", "bhsr.com", "starrails.com", "hoyo.link", "mhystatic.com", "hoyoverse-cdn.com", "cognosphere.com"]
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "icon": "github",
+      "cat": "dev",
+      "domains": ["github.com", "githubusercontent.com", "githubassets.com", "github.io", "github.dev", "github.blog", "githubstatus.com", "githubapp.com", "github.net", "ghcr.io", "git.io", "gh.io", "githubnext.com"]
+    },
+    {
+      "id": "yandex",
+      "name": "Яндекс",
+      "icon": "yandex",
+      "cat": "ru",
+      "domains": ["yandex.ru", "ya.ru", "yandex.net", "yastatic.net", "yastat.net", "yndx.net", "yccdn.ru", "naydex.net", "clstorage.net", "yandex.com", "yandex.by", "yandex.kz", "yandex.uz", "yandex.st", "yandex.cloud", "yandexcloud.net", "yandex-bank.net", "yandexgo.com", "eda.yandex", "lavka.yandex", "practicum.yandex", "yadi.sk", "yadisk.cc", "ya.cc", "clck.ru", "kinopoisk.ru", "auto.ru", "dzen.ru", "dzeninfra.ru", "edadeal.ru", "delivery-club.ru"]
+    },
+    {
+      "id": "vk",
+      "name": "VK",
+      "icon": "vk",
+      "cat": "ru",
+      "domains": ["vk.com", "vk.ru", "vk.me", "vk.cc", "vk.link", "vk.design", "vkvideo.ru", "vkplay.ru", "vkplay.live", "vk-cdn.net", "cdn-vk.net", "vk-portal.net", "userapi.com", "vkuser.net", "vkuservideo.net", "vkuservideo.com", "vkuseraudio.net", "vkuseraudio.com", "vkuserlive.net", "vkuserphoto.ru", "mvk.com", "mycdn.me", "ok.ru", "okcdn.ru", "max.ru", "oneme.ru", "vkpay.com", "vkmessenger.com", "rustore.ru"]
+    },
+    {
+      "id": "mailru",
+      "name": "Mail.ru",
+      "icon": "mailru",
+      "cat": "ru",
+      "domains": ["mail.ru", "datacloudmail.ru", "imgsmail.ru", "attachmail.ru", "appsmail.ru", "cdnmail.ru", "mradx.net", "mrgcdn.ru", "smailru.net", "my.com", "my.games", "list.ru", "bk.ru", "inbox.ru", "internet.ru", "xmail.ru"]
+    },
+    {
+      "id": "gosuslugi",
+      "name": "Госуслуги",
+      "icon": "gosuslugi",
+      "cat": "ru",
+      "domains": ["gosuslugi.ru", "gu-st.ru", "goskey.ru", "ebs.ru", "gosuslugi.com", "nalog.ru", "gov.ru", "pfrf.ru", "mos.ru", "rosreestr.ru", "trudvsem.ru"]
+    },
+    {
+      "id": "ozon",
+      "name": "Ozon",
+      "icon": "ozon",
+      "cat": "ru",
+      "domains": ["ozon.ru", "ozone.ru", "ozonusercontent.com", "o3.ru", "ozon.travel", "ozon.by", "ozon.kz", "ozon.com", "ozon.tech", "ozoncard.ru", "ozonbank.ru"]
+    },
+    {
+      "id": "wildberries",
+      "name": "Wildberries",
+      "icon": "wb",
+      "cat": "ru",
+      "domains": ["wildberries.ru", "wb.ru", "wbbasket.ru", "wb-basket.ru", "wbstatic.net", "wbcontent.net", "rwb.ru", "wbpay.ru", "wb-bank.ru", "wibes.ru", "wildberries.by", "wildberries.kz", "wildberries.am"]
+    }
+  ]
+}

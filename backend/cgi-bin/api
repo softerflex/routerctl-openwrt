@@ -1,0 +1,121 @@
+#!/usr/bin/ucode
+'use strict';
+import * as fs from "fs";
+
+const QS = getenv("QUERY_STRING") || "", RM = getenv("REQUEST_METHOD") || "GET";
+const RA = getenv("REMOTE_ADDR") || "127.0.0.1", IS_LOOP = (RA == "127.0.0.1" || RA == "::1");
+const BC_DIR = "/var/run/routerctl/bc", D = "/usr/lib/routerctl/";
+const DASH_DEPS = [
+	D+"core/util.uc", D+"core/lock.uc", D+"core/store.uc", D+"core/instance.uc", D+"core/proc.uc", D+"core/jobs.uc", D+"common.uc",
+	D+"api/dashboard.uc", D+"net/clash.uc", D+"domains/health_store.uc", D+"domains/vpn/pool.uc",
+	D+"domains/devices.uc", D+"domains/zapret/service.uc", D+"domains/tgws.uc", D+"domains/openflux.uc", D+"domains/system.uc"
+];
+const TRAFFIC_DEPS = [
+	D+"core/util.uc", D+"core/lock.uc", D+"core/store.uc", D+"core/instance.uc", D+"net/clash.uc", D+"domains/traffic.uc", D+"api/routes_traffic.uc"
+];
+const V2_HDRS = [
+	"Status: 200 OK", "Content-Type: application/json; charset=utf-8",
+	"Cache-Control: no-store, no-cache, must-revalidate", "Pragma: no-cache",
+	"X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "Referrer-Policy: no-referrer",
+	"X-API-Version: 2"
+];
+
+let is_auth_get = (RM == "GET" && QS == "a=auth.status");
+let dm = (RM == "GET") ? match(QS, /^a=dashboard(&rev=([0-9a-fA-F]{1,32}))?$/) : null;
+let tm = (RM == "GET") ? match(QS, /^a=traffic\.(connections|summary)(&(.*))?$/) : null;
+if (tm && tm[3] && (index("&" + tm[3], "&a=") >= 0 || index("&" + lc(tm[3]), "&%61=") >= 0)) tm = null;
+
+if (is_auth_get || dm || tm) {
+	let ov = IS_LOOP ? (getenv("HTTP_X_HTTP_METHOD_OVERRIDE") || "") : "";
+	let sid = null, leg = null;
+	for (let p in split(getenv("HTTP_COOKIE") || "", ";")) {
+		let eq = index(p, "="); if (eq < 0) continue;
+		let k = trim(substr(p, 0, eq)), v = trim(substr(p, eq + 1));
+		if (k == "__Host-rctl_sid" && match(v, /^[0-9a-f]{64}$/)) sid = v;
+		else if (k == "rctl_sid" && match(v, /^[0-9a-f]{64}$/)) leg = v;
+	}
+	sid = sid || leg;
+	let authed = false, need_touch = false, now = time();
+	if (sid) {
+		let raw = fs.readfile("/var/run/routerctl/sessions/" + sid + ".json");
+		if (raw) {
+			try {
+				let s = json(raw);
+				if (type(s) == "object" && type(s.sid) == "string" && length(s.sid) == 64) {
+					let d = 0; for (let i = 0; i < 64; i++) d |= (ord(s.sid, i) ^ ord(sid, i));
+					let ae = int(s.abs_expires || (int(s.created || 0) + 2592000));
+					if (d == 0 && int(s.expires || 0) > now && ae > now) {
+						if (now - int(s.last_seen || 0) >= 300) need_touch = true; else authed = true;
+					}
+				}
+			} catch (e) {}
+		}
+	}
+	if (is_auth_get && !need_touch) {
+		print(join("\r\n", V2_HDRS) + "\r\n\r\n" + sprintf('{"ok":true,"data":{"authenticated":%s},"meta":{"ts":%d}}', authed ? "true" : "false", now));
+		exit(0);
+	}
+	if (dm && authed && !need_touch) {
+		let ducb = BC_DIR + "/dashboard.ucb", dst = fs.stat(ducb), fresh = !!dst;
+		if (fresh) {
+			let dm_t = int(dst.mtime || 0);
+			for (let dp in DASH_DEPS) { let ds = fs.stat(dp); if (!ds || int(ds.mtime || 0) > dm_t) { fresh = false; break; } }
+		}
+		if (fresh) {
+			let ip = RA;
+			if (IS_LOOP) {
+				let mip = match(ov, /(^|;)ip=([0-9a-fA-F.:]{1,45})(;|$)/);
+				if (mip) ip = mip[2];
+				else { let xr = trim(getenv("HTTP_X_REAL_IP") || ""); if (xr) ip = xr; }
+			}
+			let fn = null;
+			try { fn = loadfile(ducb); } catch (e) {}
+			if (fn) {
+				let r = fn().build(ip, lc(dm[2] || ""));
+				let body = r.unchanged
+					? sprintf('{"ok":true,"data":{"unchanged":true},"meta":{"ts":%d,"rev":"%s"}}', now, r.rev)
+					: sprintf('{"ok":true,"data":%s,"meta":{"ts":%d,"rev":"%s"}}', r.raw_json, now, r.rev);
+				print(join("\r\n", V2_HDRS) + "\r\n\r\n" + body);
+				exit(0);
+			}
+		}
+	}
+	if (tm && authed && !need_touch) {
+		let tucb = BC_DIR + "/routes_traffic.ucb", tst = fs.stat(tucb), fresh = !!tst;
+		if (fresh) {
+			let tm_t = int(tst.mtime || 0);
+			for (let tp in TRAFFIC_DEPS) { let ts = fs.stat(tp); if (!ts || int(ts.mtime || 0) > tm_t) { fresh = false; break; } }
+		}
+		if (fresh) {
+			let fn = null;
+			try { fn = loadfile(tucb); } catch (e) {}
+			if (fn) {
+				let mod = fn();
+				let data = (tm[1] == "summary") ? mod.fast_summary() : mod.fast_connections(tm[3] || "");
+				print(join("\r\n", V2_HDRS) + "\r\n\r\n" + sprintf('{"ok":true,"data":%J,"meta":{"ts":%d}}', data, now));
+				exit(0);
+			}
+		}
+	}
+}
+
+const UCB = BC_DIR + "/http.ucb";
+const WATCH = [D+"api/http.uc", D+"core/util.uc", D+"core/lock.uc", D+"core/bc.uc"];
+let st = fs.stat(UCB), mx = 0;
+for (let p in WATCH) { let s = fs.stat(p); if (s && int(s.mtime || 0) > mx) mx = int(s.mtime); }
+if (!st || int(st.mtime || 0) < mx) {
+	if (!fs.stat("/var/run/routerctl")) fs.mkdir("/var/run/routerctl", 0o700);
+	if (!fs.stat(BC_DIR)) fs.mkdir(BC_DIR, 0o700);
+	let tag = "" + time() + "_" + (fs.readlink("/proc/self") || "0");
+	let ts = BC_DIR + "/.http." + tag + ".uc", tb = BC_DIR + "/.http." + tag + ".ucb";
+	let f = fs.open(ts, "w", 0o600);
+	if (f) {
+		f.write('import * as m from "/usr/lib/routerctl/api/http.uc"; return m;\n'); f.close();
+		let rc = system("ucode -c -s -o '" + tb + "' '" + ts + "' >/dev/null 2>&1"); fs.unlink(ts);
+		if (rc == 0) { fs.chmod(tb, 0o600); fs.rename(tb, UCB); } else fs.unlink(tb);
+	}
+}
+let http = null;
+try { let fn = loadfile(UCB); if (fn) http = fn(); } catch (e) { http = null; }
+if (!http) http = loadstring('import * as m from "/usr/lib/routerctl/api/http.uc"; return m;')();
+http.handle_cgi();

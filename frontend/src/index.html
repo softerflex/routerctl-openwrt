@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#09090b">
+<title>RouterCtl</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090b'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='none' stroke='%23f2f2f5' stroke-width='2' opacity='.88'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%234f8ff7'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css?v=CSSHASH">
+<script src="app.js?v=JSHASH" defer></script>
+<meta name="brand-sprite" content="icons-brands.svg?v=SVGHASH">
+<meta name="presets-url" content="presets.json?v=PRESETHASH">
+</head>
+<body>
+<a id="skip-link" href="#main" class="skip" hidden>Перейти к содержимому</a>
+<svg class="defs-svg" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V20h13V9.5M9.5 20v-6h5v6"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 6h7M6 8.5V13a5 5 0 0 0 5 5h4.5"/></symbol>
+<symbol id="i-sys" viewBox="0 0 24 24"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h6m4 0h6"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="12" cy="18" r="2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.5 6.5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14.5 4.5L21 15m0 5v-5h-5"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18m-10.4-10.4a3 3 0 0 0 4 4M9.9 5.3A11 11 0 0 1 12 5.5c6.2 0 10 6.5 10 6.5a17 17 0 0 1-4.1 4.6M6.4 6.6A17 17 0 0 0 2 12s3.8 6.5 10 6.5a10 10 0 0 0 3.7-.7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 4h5m-8 3 1 13a1.5 1.5 0 0 0 1.5 1.4h6a1.5 1.5 0 0 0 1.5-1.4l1-13M10 11v6m4-6v6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zm9.5-12.5 3 3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5zM12 9.5v5m0 2.7h.01"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.8 6.8a7.5 7.5 0 1 0 10.4 0"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M14 5h5v5m0-5-9 9M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></symbol>
+</svg>
+<div id="boot" class="mid" aria-live="polite">
+<div id="boot-spin" class="emp"><div class="spin" aria-hidden="true"></div><p class="dim">Подключение к роутеру…</p></div>
+<section id="boot-retry" class="card lcard" hidden>
+<div class="lbrand"><h1>Нет связи с роутером</h1><p id="boot-err" class="dim">Проверьте сеть и повторите</p></div>
+<button id="boot-btn" class="btn btn-pri full" type="button">Повторить</button>
+</section>
+</div>
+<div id="login" class="mid" hidden>
+<section class="card lcard" aria-labelledby="lt">
+<div class="row lhead"><span class="dot dot-acc" aria-hidden="true"></span><div class="lbrand"><h1 id="lt" translate="no">RouterCtl</h1><p class="dim">Панель роутера</p></div></div>
+<form id="f-login" class="stk" method="post" action="/cgi-bin/api?a=auth.login" novalidate>
+<div class="fld"><label for="lp">Пароль</label><div class="frow"><input id="lp" name="password" type="password" autocomplete="current-password" enterkeyhint="done" placeholder="Введите пароль" required><button id="tp" class="bi" type="button" aria-pressed="false" aria-label="Показать пароль"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></div></div>
+<p id="le" class="ferr" role="alert" aria-live="assertive" hidden></p>
+<button id="lb" class="btn btn-pri full" type="submit">Войти</button>
+</form>
+</section>
+</div>
+<div id="app" hidden>
+<header class="rail"><div class="rail-in">
+<a href="#dashboard" class="brand" data-v="dashboard"><span class="dot dot-off" id="hdot" aria-hidden="true"></span><span class="brand-txt"><strong id="bname" class="brand-name" translate="no">RouterCtl</strong><span id="bhost" class="brand-host" translate="no"></span></span></a>
+<nav class="nav" aria-label="Навигация">
+<a href="#dashboard" class="nb" data-v="dashboard" aria-current="page"><svg class="ic ni" aria-hidden="true"><use href="#i-home"/></svg><span class="nl">Главная</span></a>
+<a href="#bypass" class="nb" data-v="bypass"><svg class="ic ni" aria-hidden="true"><use href="#i-globe"/></svg><span class="nl">Обход</span></a>
+<a href="#routes" class="nb" data-v="routes"><svg class="ic ni" aria-hidden="true"><use href="#i-route"/></svg><span class="nl">Маршруты</span></a>
+<a href="#system" class="nb" data-v="system"><svg class="ic ni" aria-hidden="true"><use href="#i-sys"/></svg><span class="nl">Система</span></a>
+</nav>
+<div class="rail-foot">
+<div id="rail-sys" class="rail-sys" hidden></div>
+<div class="mbar">
+<button id="bpal" class="bi" type="button" aria-label="Поиск и команды (Ctrl+K)" title="Поиск / Ctrl+K"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="hact-t">Поиск / Ctrl+K</span></button>
+<a id="bluci" class="bi rail-out" href="/" target="_blank" rel="noopener noreferrer" aria-label="Открыть OpenWrt LuCI" title="OpenWrt LuCI" hidden><svg class="ic" aria-hidden="true"><use href="#i-external"/></svg><span class="hact-t">OpenWrt LuCI</span></a>
+<button id="bout" class="bi rail-out" type="button" aria-label="Выйти из панели" title="Выйти"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg><span class="hact-t">Выйти</span></button>
+</div>
+</div>
+</div></header>
+<div class="stage"><main id="main" class="wrap" tabindex="-1"></main></div>
+</div>
+<dialog id="d-cf" aria-labelledby="dc-t"><h2 id="dc-t">Подтверждение</h2><p id="dc-m" class="dim"></p><form method="dialog" class="dlg-act"><button class="btn" type="submit" value="cancel">Отмена</button><button id="dc-ok" class="btn btn-err" type="submit" value="ok">Подтвердить</button></form></dialog>
+<dialog id="d-form" closedby="any" aria-labelledby="df-t"><h2 id="df-t">Форма</h2><form id="f-dyn" class="stk" novalidate><div id="df-body" class="stk"></div><p id="df-err" class="ferr" role="alert" hidden></p><div class="dlg-act"><button class="btn" type="button" data-x>Отмена</button><button id="df-ok" class="btn btn-pri" type="submit">Сохранить</button></div></form></dialog>
+<div id="toasts" class="toasts" role="region" aria-label="Уведомления"></div>
+<div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

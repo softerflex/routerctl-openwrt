@@ -1,0 +1,104 @@
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/ui.woff2?v=FONTHASH") format("woff2");
+}
+
+:root {
+  color-scheme: dark;
+
+  /* ── 1. Monotonic Elevation Ladder (Obsidian Precision) ────────────── */
+  --bg-shell:   #09090b;
+  --bg-canvas:  #0e0e11;
+  --bg-surface: #141418;
+  --bg-raised:  #1c1c22;
+  --bg-hover:   #24242c;
+
+  /* ── 2. Borders (WCAG 1.4.11: --bd-ctrl >= 3.2:1 on L2/L3) ─────────── */
+  --bd-subtle:  rgba(255, 255, 255, 0.07);
+  --bd-default: rgba(255, 255, 255, 0.14);
+  --bd-strong:  rgba(255, 255, 255, 0.22);
+  --bd-ctrl:    rgba(255, 255, 255, 0.35);
+  --bd-ctrl-hi: rgba(255, 255, 255, 0.48);
+
+  /* ── 3. Strict 3 Text Roles (WCAG 2.1 AA >= 4.66:1 on L1..L4) ──────── */
+  --fg-1: #f2f2f5;
+  --fg-2: #a8a8b5;
+  --fg-3: #9494a3;
+
+  /* ── 4. Primary CTA & Single Chrome Accent ─────────────────────────── */
+  --pri:       #f2f2f5;
+  --pri-hover: #ffffff;
+  --pri-fg:    #09090b;
+
+  --acc:       #4f8ff7;
+  --acc-soft:  rgba(79, 143, 247, 0.12);
+  --acc-bd:    rgba(79, 143, 247, 0.40);
+  --acc-hover: rgba(79, 143, 247, 0.18);
+
+  /* ── 5. Semantic States (Single Meaning Across App) ────────────────── */
+  --ok:        #3dd68c;
+  --ok-soft:   rgba(61, 214, 140, 0.11);
+  --ok-bd:     rgba(61, 214, 140, 0.32);
+
+  --warn:      #e5b84b;
+  --warn-soft: rgba(229, 184, 75, 0.10);
+  --warn-bd:   rgba(229, 184, 75, 0.32);
+
+  --err:       #f26877;
+  --err-soft:  rgba(242, 104, 119, 0.11);
+  --err-bd:    rgba(242, 104, 119, 0.34);
+  --err-hover: rgba(242, 104, 119, 0.18);
+
+  /* ── 6. 4px Spacing Scale & Nested Radii ───────────────────────────── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  --r-panel: 10px;
+  --r-ctrl:  6px;
+  --r-tag:   4px;
+  --r-pill:  999px;
+
+  /* ── 7. Monogram Palette (.ic-c0..7 with dark ink #09090b) ─────────── */
+  --pal-0: #669df6;
+  --pal-1: #3dd68c;
+  --pal-2: #e5b84b;
+  --pal-3: #f26877;
+  --pal-4: #a78bfa;
+  --pal-5: #38bdf8;
+  --pal-6: #fb923c;
+  --pal-7: #94a3b8;
+
+  /* ── 8. Shadows & Overlays (tokens.css ONLY) ───────────────────────── */
+  --sh-dialog:    0 24px 48px rgba(0, 0, 0, 0.62);
+  --sh-toast:     0 12px 28px rgba(0, 0, 0, 0.50);
+  --sh-nav-m:     0 -8px 20px rgba(0, 0, 0, 0.45);
+  --sh-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sh-nav-mark:  inset 2px 0 0 #4f8ff7;
+  --backdrop:     rgba(4, 4, 6, 0.78);
+  --sel-bg:       rgba(79, 143, 247, 0.28);
+  --scroll-th:    #2e2e38;
+  --log-err-bg:   rgba(242, 104, 119, 0.08);
+  --log-warn-bg:  rgba(229, 184, 75, 0.07);
+  --spark-fill:   rgba(79, 143, 247, 0.14);
+  --spark-ok-bg:  rgba(61, 214, 140, 0.14);
+  --spark-w-bg:   rgba(229, 184, 75, 0.14);
+
+  /* ── 9. Typography & Motion ────────────────────────────────────────── */
+  --sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms;
+  --tr-c: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+
+  accent-color: var(--acc);
+  caret-color: var(--acc);
+  scrollbar-color: var(--scroll-th) var(--bg-canvas);
+}

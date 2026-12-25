@@ -1,0 +1,17 @@
+# RouterCtl Panel uHTTPd backend instance (loopback-only CGI bridge for nginx)
+# Never expose uhttpd.panel on LAN/WAN; nginx terminates TLS and enforces security headers.
+config uhttpd 'panel'
+	option home '/www-panel'
+	option cgi_prefix '/cgi-bin'
+	option cert '/etc/routerctl/cert.pem'
+	option key '/etc/routerctl/key.pem'
+	option rfc1918_filter '0'
+	option max_requests '4'
+	option max_connections '64'
+	option script_timeout '60'
+	option network_timeout '30'
+	option http_keepalive '20'
+	option tcp_keepalive '1'
+	option no_dirlists '1'
+	option no_symlinks '1'
+	list listen_http '127.0.0.1:8082'

@@ -1,0 +1,32 @@
+{
+  "mode": "blacklist",
+  "quic": "reject",
+  "vpn_enabled": true,
+  "vpn_auto_failover": true,
+  "vpn_failover_paused": false,
+  "vpn_paused_server": "",
+  "vpn_selected_server": "",
+  "zapret_enabled": false,
+  "zapret_youtube": true,
+  "zapret_discord": true,
+  "tgws_enabled": false,
+  "tgws_mode": "transparent",
+  "tgws_profile": "auto",
+  "tgws_cf_domain": "",
+  "tgws_cf_worker": "",
+  "tgws_mtproto_proxy": "",
+  "tgws_faketls_domain": "",
+  "tgws_cf_disable_tls": false,
+  "tgws_secret": "",
+  "default_hwid": "",
+  "wol_pc": {
+    "name": "PC",
+    "ip": "",
+    "macs": []
+  },
+  "openflux_enabled": false,
+  "openflux_egress": "vpn",
+  "openflux_transports": [
+    "telemost"
+  ]
+}

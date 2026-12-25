@@ -1,0 +1,41 @@
+# Secrets, certificates, keys & runtime instance configs
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+*.enc
+secrets.*
+.htpasswd
+auth.json
+clash.secret
+config.json
+servers.json
+devices.json
+state.json
+exit.conf
+exit-full.conf
+channel.key
+acme/
+cookies/
+
+# Build outputs & dependencies (web/ and templates/*.default.json are intentionally tracked)
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+build/
+.gradle/
+__pycache__/
+*.pyc
+.venv/
+
+# OS, logs, caches & archives
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.tar.gz
+*.ucb

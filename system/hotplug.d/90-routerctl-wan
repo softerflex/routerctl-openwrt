@@ -1,0 +1,55 @@
+#!/bin/sh
+# Refresh ISP DNS in dnsmasq serversfile (when VPN down) or sing-box config (when VPN up) on WAN DNS change
+
+INSTANCE_CFG="/etc/routerctl/config.json"
+
+get_wan_iface() {
+	_wi=""
+	if [ -r "$INSTANCE_CFG" ]; then
+		if command -v jsonfilter >/dev/null 2>&1; then
+			_wi=$(jsonfilter -i "$INSTANCE_CFG" -e '@.wan_iface' 2>/dev/null || true)
+		elif [ -x /usr/bin/ucode ]; then
+			_wi=$(/usr/bin/ucode -e 'import * as fs from "fs"; try { let c = json(fs.readfile("/etc/routerctl/config.json") || "{}"); if (type(c.wan_iface) == "string") print(c.wan_iface); } catch (e) {}' 2>/dev/null || true)
+		fi
+	fi
+	case "$_wi" in
+		""|*[!A-Za-z0-9_.-]*) _wi="wan" ;;
+	esac
+	printf '%s\n' "$_wi"
+}
+
+WAN_IFACE=$(get_wan_iface)
+[ "$INTERFACE" = "$WAN_IFACE" ] || exit 0
+[ "$ACTION" = "ifup" ] || [ "$ACTION" = "ifupdate" ] || exit 0
+
+RESOLV_AUTO="/tmp/resolv.conf.d/resolv.conf.auto"
+RUN_DIR="/var/run/routerctl"
+CACHE_FILE="${RUN_DIR}/wan-dns.last"
+
+mkdir -p "$RUN_DIR" && chmod 700 "$RUN_DIR"
+CUR_DNS=$(awk '/^nameserver[ \t]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/{if($2!="127.0.0.1") print $2}' "$RESOLV_AUTO" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+[ -n "$CUR_DNS" ] || exit 0
+
+PREV_DNS=""
+[ -r "$CACHE_FILE" ] && PREV_DNS=$(cat "$CACHE_FILE" 2>/dev/null)
+[ "$CUR_DNS" = "$PREV_DNS" ] && exit 0
+
+TMP_F="${CACHE_FILE}.tmp.$$"
+printf '%s\n' "$CUR_DNS" > "$TMP_F" && chmod 600 "$TMP_F" && mv -f "$TMP_F" "$CACHE_FILE"
+rm -f "$TMP_F"
+
+[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/net/fw.uc ] || exit 0
+
+VPN_UP=$(/usr/bin/ucode -e '
+	import * as common from "/usr/lib/routerctl/common.uc";
+	import * as fw from "/usr/lib/routerctl/net/fw.uc";
+	let st = common.load_state();
+	let active = common.should_run_vpn(st) && !st.vpn_failover_paused && fw.ports_ready();
+	print(active ? "1" : "0");
+' 2>/dev/null)
+
+if [ "$VPN_UP" = "1" ]; then
+	( /usr/bin/routerctl reload-fast >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+else
+	( /usr/bin/ucode -e 'import * as fw from "/usr/lib/routerctl/net/fw.uc"; exit(fw.cli(ARGV));' -- dns-down >/dev/null 2>&1 || true ) </dev/null >/dev/null 2>&1 &
+fi

@@ -1,0 +1,16 @@
+{
+  "name": "router-ui-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "RouterCtl — Portable OpenWrt Router Control Panel frontend",
+  "type": "module",
+  "scripts": {
+    "build": "python build.py",
+    "build:sync": "python build.py --sync-web",
+    "test": "node --test tests/core.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.2",
+    "terser": "5.39.0"
+  }
+}

@@ -1,0 +1,254 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+START=97
+STOP=11
+
+PROG="/usr/bin/tg-ws-proxy"
+INSTANCE_CFG="/etc/routerctl/config.json"
+
+is_valid_ipv4() {
+	case "$1" in
+		*[!0-9.]*|""|.*|*.) return 1 ;;
+	esac
+	_old_ifs="$IFS"
+	IFS="."
+	set -- $1
+	IFS="$_old_ifs"
+	[ "$#" -eq 4 ] || return 1
+	for _oct in "$1" "$2" "$3" "$4"; do
+		case "$_oct" in
+			""|*[!0-9]*) return 1 ;;
+		esac
+		[ "$_oct" -ge 0 ] && [ "$_oct" -le 255 ] || return 1
+	done
+	return 0
+}
+
+get_lan_ip() {
+	_ip=""
+	if [ -r "$INSTANCE_CFG" ]; then
+		if command -v jsonfilter >/dev/null 2>&1; then
+			_ip=$(jsonfilter -i "$INSTANCE_CFG" -e '@.lan_ip' 2>/dev/null || true)
+		elif [ -x /usr/bin/ucode ]; then
+			_ip=$(/usr/bin/ucode -e 'import * as fs from "fs"; try { let c = json(fs.readfile("/etc/routerctl/config.json") || "{}"); if (type(c.lan_ip) == "string") print(c.lan_ip); } catch (e) {}' 2>/dev/null || true)
+		fi
+	fi
+	if ! is_valid_ipv4 "$_ip" && command -v uci >/dev/null 2>&1; then
+		_ip=$(uci -q get network.lan.ipaddr 2>/dev/null | cut -d/ -f1 || true)
+	fi
+	if ! is_valid_ipv4 "$_ip"; then
+		_ip="192.168.1.1"
+	fi
+	printf '%s\n' "$_ip"
+}
+
+get_lan_iface() {
+	_if=""
+	if [ -r "$INSTANCE_CFG" ]; then
+		if command -v jsonfilter >/dev/null 2>&1; then
+			_if=$(jsonfilter -i "$INSTANCE_CFG" -e '@.lan_iface' 2>/dev/null || true)
+		elif [ -x /usr/bin/ucode ]; then
+			_if=$(/usr/bin/ucode -e 'import * as fs from "fs"; try { let c = json(fs.readfile("/etc/routerctl/config.json") || "{}"); if (type(c.lan_iface) == "string") print(c.lan_iface); } catch (e) {}' 2>/dev/null || true)
+		fi
+	fi
+	case "$_if" in
+		""|*[!A-Za-z0-9_.-]*)
+			if command -v uci >/dev/null 2>&1; then
+				_if=$(uci -q get network.lan.device 2>/dev/null || uci -q get network.lan.ifname 2>/dev/null || true)
+			fi
+			;;
+	esac
+	case "$_if" in
+		""|*[!A-Za-z0-9_.-]*) _if="br-lan" ;;
+	esac
+	printf '%s\n' "$_if"
+}
+
+start_service() {
+	[ -x "$PROG" ] || return 0
+	[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/common.uc ] || return 0
+
+	TGWS_ENABLED="0"
+	TGWS_MODE="transparent"
+	TGWS_PROFILE="auto"
+	TGWS_SECRET=""
+	TGWS_CF_DOMAIN=""
+	TGWS_CF_WORKER=""
+	TGWS_MTPROTO_PROXY=""
+	TGWS_FAKETLS_DOMAIN=""
+	TGWS_CF_DISABLE_TLS="0"
+
+	eval "$(/usr/bin/ucode -e '
+		import * as common from "/usr/lib/routerctl/common.uc";
+		let st = common.load_state();
+		let en = st.tgws_enabled ? "1" : "0";
+		let mode = (st.tgws_mode == "dual") ? "dual" : "transparent";
+		let prof = (st.tgws_profile in ["auto", "fast_http", "custom"]) ? st.tgws_profile : "auto";
+		let sec = (st.tgws_secret && match(st.tgws_secret, /^[0-9a-fA-F]{32}$/)) ? lc(st.tgws_secret) : "";
+		let valid_host = function(s) {
+			s = lc(trim("" + (s ?? "")));
+			if (!s || length(s) > 253) return "";
+			if (!match(s, /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/)) return "";
+			return s;
+		};
+		let valid_host_list = function(s) {
+			let out = [];
+			for (let part in split("" + (s ?? ""), /[,\s]+/)) {
+				let h = valid_host(part);
+				if (h) push(out, h);
+			}
+			return join(",", out);
+		};
+		let valid_mtproto = function(s) {
+			let out = [];
+			for (let part in split("" + (s ?? ""), /[,\s]+/)) {
+				part = trim(part);
+				if (!part) continue;
+				let m = match(part, /^([a-zA-Z0-9.-]{1,253}):([0-9]{1,5}):([0-9a-fA-F]{32,128})$/);
+				if (!m) continue;
+				let port = int(m[2]);
+				if (port < 1 || port > 65535) continue;
+				push(out, lc(m[1]) + ":" + port + ":" + lc(m[3]));
+			}
+			return join(",", out);
+		};
+		let cf_dom = valid_host_list(st.tgws_cf_domain);
+		let cf_wrk = valid_host(st.tgws_cf_worker);
+		let mtp = valid_mtproto(st.tgws_mtproto_proxy);
+		let ftls = valid_host(st.tgws_faketls_domain);
+		let dis_tls = st.tgws_cf_disable_tls ? "1" : "0";
+		printf("TGWS_ENABLED=%s\nTGWS_MODE=%s\nTGWS_PROFILE=%s\nTGWS_SECRET=%s\nTGWS_CF_DOMAIN=%s\nTGWS_CF_WORKER=%s\nTGWS_MTPROTO_PROXY=%s\nTGWS_FAKETLS_DOMAIN=%s\nTGWS_CF_DISABLE_TLS=%s\n",
+			en,
+			common.shell_quote(mode),
+			common.shell_quote(prof),
+			common.shell_quote(sec),
+			common.shell_quote(cf_dom),
+			common.shell_quote(cf_wrk),
+			common.shell_quote(mtp),
+			common.shell_quote(ftls),
+			dis_tls);
+	' 2>/dev/null)"
+
+	[ "$TGWS_ENABLED" = "1" ] || return 0
+
+	LAN_IP=$(get_lan_ip)
+	LAN_IFACE=$(get_lan_iface)
+
+	procd_open_instance "tg-ws-proxy"
+	if [ "$TGWS_MODE" = "dual" ]; then
+		set -- "$PROG" \
+			--host "$LAN_IP" \
+			--port 1443 \
+			--link-ip "$LAN_IP"
+	else
+		# Loopback-only MTProto listener (:1443) + LAN TPROXY (:1444) + loopback SOCKS5 (:1080)
+		set -- "$PROG" \
+			--host 127.0.0.1 \
+			--port 1443
+	fi
+
+	# Direct DC2/DC4 WS with SNI fronting, mark 0x00000100 (allows Zapret2 desync on CF TLS 443),
+	# and explicit DC5 SOCKS IP mappings so all Telegram DCs (DC1-DC5) resolve and connect cleanly
+	set -- "$@" \
+		--transparent-port 1444 \
+		--transparent-interface "$LAN_IFACE" \
+		--transparent-mark 0x01000000 \
+		--socks-enabled \
+		--socks-host 127.0.0.1 \
+		--socks-port 1080 \
+		--outbound-mark 0x00000100 \
+		--dc-ip 2:149.154.167.220 \
+		--dc-ip 4:149.154.167.220 \
+		--fronting-domain sprinthost.ru \
+		--socks-dc 5:91.108.56.130 \
+		--socks-dc 5:91.108.56.100 \
+		--socks-dc 5:91.108.56.149 \
+		--cf-fail-cooldown 300 \
+		--no-outbound-proxy
+
+	case "$TGWS_PROFILE" in
+		fast_http)
+			set -- "$@" --default-domains --cf-balance --cf-connect-timeout 3 --cf-disable-tls
+			;;
+		custom)
+			has_custom=0
+			if [ -n "$TGWS_CF_DOMAIN" ]; then
+				set -- "$@" --cf-domain "$TGWS_CF_DOMAIN" --cf-balance
+				has_custom=1
+			fi
+			if [ -n "$TGWS_CF_WORKER" ]; then
+				set -- "$@" --cf-worker-domain "$TGWS_CF_WORKER"
+				has_custom=1
+			fi
+			if [ -n "$TGWS_MTPROTO_PROXY" ]; then
+				OLD_IFS="$IFS"
+				IFS=","
+				for mp in $TGWS_MTPROTO_PROXY; do
+					[ -n "$mp" ] && set -- "$@" --mtproto-proxy "$mp"
+				done
+				IFS="$OLD_IFS"
+				has_custom=1
+			fi
+			if [ -n "$TGWS_FAKETLS_DOMAIN" ] && [ "$TGWS_MODE" = "dual" ]; then
+				set -- "$@" --listen-faketls-domain "$TGWS_FAKETLS_DOMAIN"
+			fi
+			if [ "$has_custom" = "0" ]; then
+				set -- "$@" --default-domains --cf-balance
+			fi
+			set -- "$@" --cf-connect-timeout 3
+			if [ "$TGWS_CF_DISABLE_TLS" = "1" ]; then
+				set -- "$@" --cf-disable-tls
+			else
+				set -- "$@" --cf-http-fallback
+			fi
+			;;
+		*)
+			# auto: Direct DC2/4 (SNI fronting) + CF TLS 443 -> 3s HTTP 80 fallback
+			set -- "$@" --default-domains --cf-balance --cf-connect-timeout 3 --cf-http-fallback
+			;;
+	esac
+
+	procd_set_param command "$@"
+	if [ -n "$TGWS_SECRET" ]; then
+		procd_set_param env RUST_LOG=warn TG_SECRET="$TGWS_SECRET"
+	else
+		procd_set_param env RUST_LOG=warn
+	fi
+	procd_set_param user root
+	procd_set_param limits nofile="4096 4096"
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param respawn 3600 5 5
+	procd_close_instance
+}
+
+service_started() {
+	# Wait briefly for tg-ws-proxy to create table inet tg_ws_proxy_rs, then attach a pure packet/byte counter
+	# matching meta mark == 0x00000000 so bypassed @no_tgws_src / VPN / api.telegram.org packets are not miscounted
+	(
+		i=0
+		while [ "$i" -lt 10 ]; do
+			if nft list chain inet tg_ws_proxy_rs prerouting >/dev/null 2>&1; then
+				if ! nft list chain inet tg_ws_proxy_rs prerouting 2>/dev/null | grep -q 'comment "tgws-counter"'; then
+					nft insert rule inet tg_ws_proxy_rs prerouting iifname @lan meta l4proto tcp ip daddr @ip_telegram meta mark == 0x00000000 counter comment "\"tgws-counter\"" 2>/dev/null || true
+				fi
+				break
+			fi
+			i=$((i + 1))
+			sleep 1
+		done
+	) </dev/null >/dev/null 2>&1 &
+}
+
+stop_service() {
+	nft delete table inet tg_ws_proxy_rs 2>/dev/null || true
+	while ip rule del pref 727 2>/dev/null; do :; done
+	ip route flush table 10443 2>/dev/null || true
+}
+
+reload_service() {
+	stop
+	sleep 1
+	start
+}

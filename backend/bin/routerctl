@@ -1,0 +1,236 @@
+#!/usr/bin/ucode
+// Thin routerctl CLI + race-free apply coalescer + core/jobs.uc job-run worker
+import * as fs from "fs";
+import * as util from "/usr/lib/routerctl/core/util.uc";
+import * as lock from "/usr/lib/routerctl/core/lock.uc";
+import * as store from "/usr/lib/routerctl/core/store.uc";
+import * as proc from "/usr/lib/routerctl/core/proc.uc";
+import * as jobs from "/usr/lib/routerctl/core/jobs.uc";
+import * as config from "/usr/lib/routerctl/net/config.uc";
+import * as clash from "/usr/lib/routerctl/net/clash.uc";
+import * as fw from "/usr/lib/routerctl/net/fw.uc";
+import * as health from "/usr/lib/routerctl/domains/health.uc";
+import * as wd from "/usr/lib/routerctl/domains/watchdog.uc";
+import * as pool from "/usr/lib/routerctl/domains/vpn/pool.uc";
+import * as smart from "/usr/lib/routerctl/domains/vpn/smart.uc";
+import * as subs from "/usr/lib/routerctl/domains/vpn/subs.uc";
+import * as inspect from "/usr/lib/routerctl/domains/routing/inspect.uc";
+import * as troubleshoot from "/usr/lib/routerctl/domains/troubleshoot.uc";
+import * as zapret from "/usr/lib/routerctl/domains/zapret/service.uc";
+import * as tgws from "/usr/lib/routerctl/domains/tgws.uc";
+import * as openflux from "/usr/lib/routerctl/domains/openflux.uc";
+import * as sys from "/usr/lib/routerctl/domains/system.uc";
+
+const APPLY_DIRTY = lock.LOCK_DIR + "/apply.dirty";
+const MAX_COALESCE_PASSES = 20;
+
+function usage() {
+	print("Usage: routerctl <apply|restart|reload-fast|fw-reload|gen-config|sub-update [id]|smart-select [--dry-run|--force]|watchdog [--deep|--deep-bg]|health-check [all|vpn|zapret|tgws]|vpn-deep-check [active|top|node <tag>]|zapret-auto|job-run <type> <id>|sync-dev-selectors|status|wipe-subs>\n");
+}
+
+function wait_new_singbox(old_pids_key, expect_new, timeout_ms) {
+	let limit = int(timeout_ms || 25000);
+	for (let waited = 0; waited <= limit; waited += 250) {
+		let cur = join(",", proc.find_pids("sing-box"));
+		let pid_ok = cur && (!expect_new || !old_pids_key || cur != old_pids_key || waited >= 8000);
+		if (pid_ok && fw.ports_ready() && clash.get_proxies(1200)) return true;
+		sleep(250);
+	}
+	return fw.ports_ready();
+}
+
+function mode_prio(m) { return (m == "apply") ? 4 : ((m == "fw-reload") ? 3 : ((m == "reload-fast") ? 2 : ((m == "gen-config") ? 1 : 0))); }
+function merge_dirty_locked(req) {
+	let cur = trim(fs.readfile(APPLY_DIRTY) || "");
+	util.atomic_write_text(APPLY_DIRTY, ((mode_prio(req) >= mode_prio(cur)) ? req : cur) + "\n", 0o600);
+}
+function consume_dirty_locked(cur_mode) {
+	let p = trim(fs.readfile(APPLY_DIRTY) || "");
+	if (p) fs.unlink(APPLY_DIRTY);
+	return (mode_prio(p) > mode_prio(cur_mode)) ? p : cur_mode;
+}
+
+function do_apply_once(mode) {
+	let res = config.generate_and_validate();
+	if (!res.valid) { warn("ERROR: " + (res.err || "config validation failed") + "\n"); return 1; }
+	if (mode == "gen-config") {
+		print(sprintf("CONFIG_GENERATED (mode=%s need_vpn=%d servers=%d changed=%d)\n", res.mode, res.need_vpn?1:0, res.servers||0, res.changed?1:0));
+		return 0;
+	}
+	if (res.empty || !res.need_vpn) {
+		print(sprintf("VPN_INACTIVE (mode=%s vpn=%d servers=%d)\n", res.mode, res.vpn_enabled?1:0, res.servers||0));
+		if (pool.is_running()) system("ROUTERCTL_MANAGING_FW=1 /etc/init.d/vpn-router stop >/dev/null 2>&1");
+		fw.run("soft-down"); fw.run("dns-down");
+		return 0;
+	}
+	print(sprintf("CONFIG_VALID (mode=%s quic=%s vpn=%d tgws=%d zapret_yt=%d zapret_dc=%d servers=%d changed=%d)\n",
+		res.mode, res.quic, res.vpn_enabled?1:0, res.tgws_enabled?1:0, res.zapret_youtube?1:0, res.zapret_discord?1:0, res.servers, res.changed?1:0));
+
+	let eff_mode = mode;
+	if (eff_mode == "reload-fast") {
+		let tr = proc.sh_exec("nft list table inet singbox 2>/dev/null"), tbl = (tr.code == 0) ? (tr.out || "") : "";
+		let exp_m = (res.mode == "direct") ? "mode:direct-override" : ("mode:" + res.mode);
+		let exp_t = res.tgws_enabled ? (res.tgws_fallback_vpn ? "tgws:fallback-vpn" : "tgws:active") : "tgws:off";
+		let has_pre = (index(tbl, "chain prerouting {") >= 0);
+		if (!has_pre || index(tbl, "chain dns_hijack {") < 0 || index(tbl, "127.0.0.1:7894") < 0 ||
+		    index(tbl, exp_m) < 0 || index(tbl, exp_t) < 0 ||
+		    ((index(tbl, "chain tgws_bypass {") >= 0) != !!res.tgws_enabled) ||
+		    ((res.mode == "all" || res.mode == "blacklist") && index(tbl, "@vpn_wl_src") < 0) ||
+		    ((index(tbl, "zapret:dc-voice-disc") >= 0) != !!res.zapret_dc_eff) ||
+		    ((index(tbl, "vpn:dc-voice-wl-disc") >= 0) != !!res.wl_dc_need) ||
+		    index(tbl, "set dc_voice_dyn {") < 0 || index(tbl, "chain zapret_ct_mark {") < 0 || index(tbl, "chain zapret_reply_bypass {") < 0) {
+			eff_mode = "fw-reload";
+		}
+	}
+
+	let old_pids = join(",", proc.find_pids("sing-box")), running = (length(old_pids) > 0);
+	let healthy = running && fw.ports_ready(), restarted = false, rc = 0;
+	if (eff_mode == "reload-fast" || eff_mode == "fw-reload") {
+		if (!running) { system("ROUTERCTL_MANAGING_FW=1 /etc/init.d/vpn-router start"); restarted = true; }
+		else if (!healthy) { system("ROUTERCTL_MANAGING_FW=1 /etc/init.d/vpn-router restart"); restarted = true; }
+		else if (res.changed) { system("ROUTERCTL_MANAGING_FW=1 /etc/init.d/vpn-router reload"); restarted = true; }
+		if (restarted) wait_new_singbox(old_pids, running, 25000);
+		rc = fw.run((eff_mode == "reload-fast") ? "wait-sync" : "up");
+	} else {
+		system("ROUTERCTL_MANAGING_FW=1 /etc/init.d/vpn-router restart");
+		wait_new_singbox(old_pids, running, 25000);
+		rc = fw.run("up");
+	}
+	if (rc == 0) {
+		if (res.changed) fw.hup_dnsmasq();
+		try { pool.sync_device_selectors(); } catch (e) {}
+	}
+	return (rc == 0) ? 0 : 1;
+}
+
+function do_apply(req_mode) {
+	let lk = null;
+	try { lk = lock.try_lock("apply.lock"); } catch (e) { warn("ERROR: apply.lock: " + e + "\n"); return 1; }
+	if (!lk) {
+		try {
+			lock.with_lock("apply-dirty.lock", function() { merge_dirty_locked(req_mode); });
+			lk = lock.try_lock("apply.lock");
+		} catch (e) { warn("ERROR: coalescer: " + e + "\n"); return 1; }
+		if (!lk) { print("COALESCED (" + req_mode + ")\n"); return 0; }
+	}
+	let final_rc = 0, err = null, released = false;
+	try {
+		let cur_mode = req_mode;
+		if (cur_mode == "reload-fast" || cur_mode == "gen-config") {
+			sleep(350);
+			cur_mode = lock.with_lock("apply-dirty.lock", function() { return consume_dirty_locked(cur_mode); });
+		}
+		for (let pass = 1; pass <= MAX_COALESCE_PASSES; pass++) {
+			cur_mode = lock.with_lock("apply-dirty.lock", function() { return consume_dirty_locked(cur_mode); });
+			final_rc = do_apply_once(cur_mode);
+			let has_next = lock.with_lock("apply-dirty.lock", function() {
+				if (!trim(fs.readfile(APPLY_DIRTY) || "")) { lk.release(); released = true; return false; }
+				return true;
+			});
+			if (!has_next) break;
+			if (pass >= MAX_COALESCE_PASSES) { util.syslog("routerctl", "warning", "apply coalescer hit 20-pass cap"); break; }
+			sleep(500);
+			cur_mode = lock.with_lock("apply-dirty.lock", function() { let nm = trim(fs.readfile(APPLY_DIRTY) || ""); fs.unlink(APPLY_DIRTY); return nm; }) || "reload-fast";
+		}
+	} catch (e) { err = e; }
+	if (!released) lk.release();
+	if (err != null) die(err);
+	return final_rc;
+}
+
+function dispatch_job(jtype, p, ctx) {
+	if (jtype == "vpn.deep")         return smart.check_vpn_pool(p.scope || (p.tag ? "node" : "active"), p, ctx);
+	if (jtype == "vpn.smart")        return smart.smart_select(!!p.dry_run, p.force !== false, ctx);
+	if (jtype == "vpn.ping")         return { ok: true, results: pool.ping_all(int(p.timeout_ms || 4000)) };
+	if (jtype == "vpn.check_paused") return pool.probe_paused_server(p.tag || "");
+	if (jtype == "subs.update") {
+		let r = subs.update_subs(p.id || null, null, ctx);
+		if (r && r.changed) do_apply("reload-fast");
+		return r;
+	}
+	if (jtype == "zapret.test")      return health.check_zapret_deep(true);
+	if (jtype == "zapret.auto")      return zapret.auto_strategy(ctx);
+	if (jtype == "tgws.check")       return health.check_tgws_deep(true);
+	if (jtype == "tgws.auto")        return tgws.auto_profile(ctx);
+	if (jtype == "openflux.check")   return openflux.check(ctx);
+	if (jtype == "openflux.share")   return openflux.share_link();
+	if (jtype == "troubleshoot.domain") return troubleshoot.run(p, ctx);
+	if (jtype == "health.all") {
+		let sc = p.scope || "all", out = { ok: true, scope: sc };
+		if (sc == "all" || sc == "zapret") { ctx.progress(1, 3, "Проверка Zapret2…"); out.zapret = health.check_zapret_deep(true); }
+		if (sc == "all" || sc == "tgws")   { ctx.progress(2, 3, "Проверка TGWS…");    out.tgws   = health.check_tgws_deep(true); }
+		if (sc == "all" || sc == "vpn")    { ctx.progress(3, 3, "Проверка VPN…");     out.vpn    = smart.check_vpn_pool("active", {}, ctx); }
+		out.health = health.compact_summary(null, pool.resolve_active().active_server || "");
+		return out;
+	}
+	return { ok: false, err: "Unknown job type: " + jtype };
+}
+
+let cmd = ARGV[0] || "";
+if (!cmd || cmd == "-h" || cmd == "--help") { usage(); exit(0); }
+
+if (cmd == "apply" || cmd == "restart") exit(do_apply("apply"));
+if (cmd == "reload-fast") exit(do_apply("reload-fast"));
+if (cmd == "fw-reload")   exit(do_apply("fw-reload"));
+if (cmd == "gen-config")  exit(do_apply("gen-config"));
+
+if (cmd == "job-run") {
+	exit(jobs.run_worker(ARGV[1] || "", ARGV[2] || "", dispatch_job));
+}
+if (cmd == "sub-update") {
+	let r = subs.update_subs(ARGV[1] || null);
+	print(sprintf("SUB_UPDATE changed=%d total=%d\n", r.changed ? 1 : 0, r.total || 0));
+	for (let it in (r.report || [])) print(it.ok ? sprintf(" - %s: OK (%d)\n", it.title, it.count) : sprintf(" - %s: ERR (%s)\n", it.title, it.err));
+	exit(r.changed ? do_apply("reload-fast") : 0);
+}
+if (cmd == "smart-select") {
+	let dry = false, force = false;
+	for (let i = 1; i < length(ARGV); i++) { if (ARGV[i] == "--dry-run") dry = true; else if (ARGV[i] == "--force") force = true; }
+	let r = smart.smart_select(dry, force);
+	if (!r.ok) { warn("SMART_SELECT_ERR: " + (r.err || "unknown") + "\n"); exit(1); }
+	if (r.skipped) { print("SMART_SELECT skipped (" + r.skipped + ")\n"); exit(0); }
+	print(sprintf("SELECTED: %s (tier=%d score=%d)\n", r.selected || "none", r.best_tier || 0, r.best_score || 0));
+	exit(0);
+}
+if (cmd == "watchdog") {
+	if (ARGV[1] == "--deep-bg") { let dr = wd.run_deep(); print(sprintf("%.2J\n", dr)); exit(dr?.ok ? 0 : 1); }
+	let force_deep = (ARGV[1] == "--deep"), r = wd.run(force_deep);
+	if (force_deep) print(sprintf("%.2J\n", r));
+	exit(r?.ok ? 0 : 1);
+}
+if (cmd == "health-check") {
+	let sc = ARGV[1] || "all", out = { ok: true, scope: sc };
+	if (sc == "all" || sc == "zapret") out.zapret = health.check_zapret_deep(true);
+	if (sc == "all" || sc == "tgws")   out.tgws   = health.check_tgws_deep(true);
+	if (sc == "all" || sc == "vpn")    out.vpn    = smart.check_vpn_pool("active");
+	out.health = health.compact_summary(null, pool.resolve_active().active_server || "");
+	print(sprintf("%.2J\n", out)); exit(0);
+}
+if (cmd == "vpn-deep-check") {
+	let sc = ARGV[1] || "active", r = smart.check_vpn_pool(sc, (sc == "node") ? { tag: ARGV[2] || "" } : {});
+	print(sprintf("%.2J\n", r)); exit(r?.ok ? 0 : 1);
+}
+if (cmd == "zapret-auto") {
+	let r = zapret.auto_strategy();
+	print(sprintf("%.2J\n", r)); exit((r?.ok && r?.healthy !== false) ? 0 : 1);
+}
+if (cmd == "sync-dev-selectors") {
+	exit(pool.sync_device_selectors()?.ok ? 0 : 1);
+}
+if (cmd == "status") {
+	let st = store.load_state(), sv = store.load_servers(), act = pool.resolve_active();
+	print(sprintf("%.2J\n", {
+		state: st,
+		vpn: { running: pool.is_running(), servers: length(sv.servers || []), subscriptions: length(sv.subscriptions || []), active_group: act.active_group, active_server: act.active_server, active_delay: act.active_delay },
+		tgws: tgws.status(true), zapret: zapret.status(true), openflux: openflux.status(true),
+		health: health.compact_summary(null, act.active_server || ""), system: sys.summary(true)
+	}));
+	exit(0);
+}
+if (cmd == "wipe-subs") {
+	pool.clear_all();
+	fs.unlink("/etc/sing-box/config.json");
+	print("WIPED subscriptions and servers.\n");
+	exit(do_apply("apply"));
+}
+warn("Unknown command: " + cmd + "\n"); usage(); exit(1);

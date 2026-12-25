@@ -1,0 +1,60 @@
+{
+  "primary_profile": "Flowseal2_ALT14_Multidisorder",
+  "builtin_profiles": [
+    "default",
+    "v1_by_Routerich",
+    "v2_by_Schiz23",
+    "v1_by_AnonymTsk",
+    "v1_by_Schiz23"
+  ],
+  "profiles": [
+    {
+      "id": "Flowseal2_ALT14_Multidisorder",
+      "name": "Flowseal 2.0 ALT14 (Multidisorder)",
+      "desc": "Максимальная скорость YouTube/Discord: fake + ip_id=zero + multidisorder (pos=1,sld+2,midsld+2,endhost-3) + QUIC udplen.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_ALT11_FakeSeqovl",
+      "name": "Flowseal 2.0 ALT11 (Fake + Seqovl)",
+      "desc": "Fake zero4/TLS + ip_id=zero + multisplit seqovl=600 (tls_google3) + QUIC udplen/quic_upgrade.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_GooglevideoWS",
+      "name": "Flowseal 2.0 GooglevideoWS (wssize_fixer)",
+      "desc": "Анти-залипание YouTube/Shorts: ipcache + wssize_first_retry + wssize_fixer (wsize=1:scale=1) + multidisorder + QUIC upgrade.",
+      "uses_wssize": true
+    },
+    {
+      "id": "Flowseal2_HostFakeSplit",
+      "name": "Flowseal 2.0 HostFakeSplit",
+      "desc": "Быстрый обход с подменой SNI-хоста: hostfakesplit + ip_id=zero + отдельный профиль для googlevideo.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_FakeTLS_QuicUpgrade",
+      "name": "Flowseal 2.0 FakeTLS + QUIC Upgrade",
+      "desc": "QUIC v2 quic_upgrade + fake quic_rutube + fake TLS + multisplit seqovl=600.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_TCP_Timestamp",
+      "name": "Flowseal 2.0 TCP Timestamp (fakedsplit)",
+      "desc": "Сдвиг TCP timestamp (tcp_ts=-600000) + fakedsplit + ip_id=zero + QUIC desync.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_Fast_NoWS",
+      "name": "Flowseal 2.0 Fast NoWS",
+      "desc": "Облегчённый высокоскоростной fake + ip_id=zero + multisplit без wssize для минимальной нагрузки на CPU.",
+      "uses_wssize": false
+    },
+    {
+      "id": "Flowseal2_Syndata_Combo",
+      "name": "Flowseal 2.0 Syndata Combo (circular)",
+      "desc": "Комбинированный syndata + fakeddisorder + авто-ротация circular (fails=2, time=60, nld=2).",
+      "uses_wssize": false
+    }
+  ]
+}

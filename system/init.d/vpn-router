@@ -1,0 +1,139 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+START=98
+STOP=10
+
+PROG="/usr/bin/sing-box"
+CFG="/etc/sing-box/config.json"
+WORKDIR="/usr/share/sing-box"
+LOCK_DIR="/var/lock/routerctl"
+INSTANCE_CFG="/etc/routerctl/config.json"
+
+run_fw() {
+	[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/net/fw.uc ] || return 0
+	/usr/bin/ucode -e 'import * as fw from "/usr/lib/routerctl/net/fw.uc"; exit(fw.cli(ARGV));' -- "$@"
+}
+
+get_wan_iface() {
+	_wi=""
+	if [ -r "$INSTANCE_CFG" ]; then
+		if command -v jsonfilter >/dev/null 2>&1; then
+			_wi=$(jsonfilter -i "$INSTANCE_CFG" -e '@.wan_iface' 2>/dev/null || true)
+		elif [ -x /usr/bin/ucode ]; then
+			_wi=$(/usr/bin/ucode -e 'import * as fs from "fs"; try { let c = json(fs.readfile("/etc/routerctl/config.json") || "{}"); if (type(c.wan_iface) == "string") print(c.wan_iface); } catch (e) {}' 2>/dev/null || true)
+		fi
+	fi
+	case "$_wi" in
+		""|*[!A-Za-z0-9_.-]*) _wi="wan" ;;
+	esac
+	printf '%s\n' "$_wi"
+}
+
+needs_singbox() {
+	[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/common.uc ] || return 1
+	/usr/bin/ucode -e '
+		import * as common from "/usr/lib/routerctl/common.uc";
+		exit(common.should_run_vpn() ? 0 : 1);
+	' 2>/dev/null
+}
+
+should_smart_select() {
+	[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/common.uc ] || return 1
+	/usr/bin/ucode -e '
+		import * as common from "/usr/lib/routerctl/common.uc";
+		let st = common.load_state();
+		if (st.vpn_auto_failover === false || st.vpn_failover_paused) exit(1);
+		exit(common.should_run_vpn(st) ? 0 : 1);
+	' 2>/dev/null
+}
+
+revert_on_error() {
+	run_fw dns-down >/dev/null 2>&1 || true
+	run_fw soft-down >/dev/null 2>&1 || true
+}
+
+start_service() {
+	if ! needs_singbox; then
+		run_fw soft-down >/dev/null 2>&1 || true
+		run_fw dns-down >/dev/null 2>&1 || true
+		return 0
+	fi
+
+	if [ ! -x "$PROG" ]; then
+		logger -t vpn-router "ERROR: $PROG not installed; reverting DNS and firewall"
+		revert_on_error
+		return 1
+	fi
+
+	# Always reconcile config.json on boot/start (config.uc short-circuits with zero Flash write when unchanged)
+	/usr/bin/ucode -e '
+		import * as config from "/usr/lib/routerctl/net/config.uc";
+		let r = config.generate_and_validate();
+		exit(r && r.valid && !r.empty ? 0 : 1);
+	' >/dev/null 2>&1 || {
+		logger -t vpn-router "ERROR: config.uc generation/validation failed; reverting DNS and firewall"
+		revert_on_error
+		return 1
+	}
+
+	if ! GOMEMLIMIT=36MiB GOGC=20 "$PROG" check --disable-color -c "$CFG" >/dev/null 2>&1; then
+		logger -t vpn-router "ERROR: sing-box check failed on $CFG; reverting DNS and firewall"
+		revert_on_error
+		return 1
+	fi
+
+	mkdir -p "$WORKDIR"
+	procd_open_instance "vpn-router"
+	procd_set_param command "$PROG" run --disable-color -c "$CFG" -D "$WORKDIR"
+	procd_set_param env GOMEMLIMIT=36MiB GOGC=25
+	procd_set_param user root
+	procd_set_param limits nofile="65536 65536"
+	procd_set_param file "$CFG"
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param respawn 3600 1 5
+	procd_close_instance
+}
+
+service_triggers() {
+	_wan_iface=$(get_wan_iface)
+	procd_add_interface_trigger "interface.*.up" "$_wan_iface" /usr/bin/routerctl gen-config
+}
+
+reload_service() {
+	mkdir -p "$LOCK_DIR" && chmod 700 "$LOCK_DIR"
+	touch "$LOCK_DIR/skip-smart"
+	start
+}
+
+service_started() {
+	if [ "${ROUTERCTL_MANAGING_FW:-0}" != "1" ]; then
+		run_fw up
+		/usr/bin/routerctl sync-dev-selectors >/dev/null 2>&1 || true
+	fi
+	if [ -f "$LOCK_DIR/skip-smart" ]; then
+		rm -f "$LOCK_DIR/skip-smart"
+		return 0
+	fi
+	if should_smart_select; then
+		mkdir -p /var/run/routerctl && chmod 700 /var/run/routerctl
+		(
+			exec 9>&- 1000>&- 0</dev/null >/var/run/routerctl/smart.last 2>&1
+			sleep 12
+			/usr/bin/routerctl smart-select
+		) &
+	fi
+}
+
+stop_service() {
+	if [ "${ROUTERCTL_MANAGING_FW:-0}" != "1" ]; then
+		run_fw soft-down
+	fi
+}
+
+restart() {
+	stop
+	sleep 1
+	start
+}

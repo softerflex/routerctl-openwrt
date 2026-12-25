@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+
+START=96
+STOP=12
+
+run_fw() {
+	[ -x /usr/bin/ucode ] && [ -r /usr/lib/routerctl/net/fw.uc ] || return 0
+	/usr/bin/ucode -e 'import * as fw from "/usr/lib/routerctl/net/fw.uc"; exit(fw.cli(ARGV));' -- "$@"
+}
+
+start() {
+	run_fw base-up >/dev/null 2>&1 || true
+}
+
+stop() {
+	run_fw down >/dev/null 2>&1 || true
+}
+
+reload() {
+	start
+}

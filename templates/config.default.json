@@ -1,0 +1,22 @@
+{
+  "brand_name": "RouterCtl",
+  "profile": "standard",
+  "https_mode": "lan-selfsigned",
+  "panel_domain": "",
+  "www_redirect": false,
+  "luci_domain": "",
+  "luci_url": "",
+  "panel_port": 443,
+  "lan_ip": "192.168.1.1",
+  "lan_cidr": "192.168.1.0/24",
+  "lan_iface": "br-lan",
+  "wan_iface": "wan",
+  "wan_dev": "",
+  "acme_email": "",
+  "ignore_macs": [],
+  "features": {
+    "zapret": true,
+    "tgws": true,
+    "openflux": false
+  }
+}
